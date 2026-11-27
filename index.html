@@ -76,6 +76,8 @@
   }
   .pill b{color:var(--stamp); font-size:1.2rem}
   .pill.left b{color:var(--accent-dark)}
+  .pill.sync{font-size:.85rem; color:var(--muted)}
+  .pill.sync.on{color:#2f9e5b; border-color:#9fdcb5}
 
   .grid{display:grid; grid-template-columns:repeat(6,1fr); gap:12px}
   .slot{
@@ -265,6 +267,7 @@
         <span class="pill">틀린 횟수 <b id="total">0</b></span>
         <span class="pill">도장 <b id="used">0</b></span>
         <span class="pill left">남은 빚 <b id="left">0</b></span>
+        <span class="pill sync" id="sync">⚪ 연결 중</span>
       </div>
     </div>
     <div class="grid" id="grid"></div>
@@ -401,7 +404,8 @@ async function revealSlot(idx){
 }
 
 const $ = id => document.getElementById(id);
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} };
+const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} };
+const save = () => { saveLocal(); pushRemote(); };
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
 const fmt = s => { const [,m,d] = s.split('-'); return `${+m}/${+d}`; };
 
@@ -588,7 +592,7 @@ $('doStamp').onclick = async () => {
   save(); render();
   busy = true; $('doStamp').disabled = true; $('oops').disabled = true;
   try { await stampSequence(start, n); }
-  finally { busy = false; $('oops').disabled = false; render(); }
+  finally { busy = false; $('oops').disabled = false; render(); flushRemote(); }
   react('wronger', state.slots === state.stamps.length ? '다 갚았다!!' : pick(['갚았다!','맛있지?','한숨 돌림..']), 'jump');
   react('checker', pick(['흥. 맛있네 ㅋ.','잘 먹었다 ㅋ.','아직 멀었어 ㅋ.']), 'jump');
   restartIdle();
@@ -614,6 +618,63 @@ render();
 $('checkerSay').textContent = nextTip();
 $('wrongerSay').textContent = nextExcuse();
 restartIdle();
+
+// ===== 같이 보기 (Firebase Realtime Database) =====
+const DB_URL = 'https://jwchoihello-743ff-default-rtdb.asia-southeast1.firebasedatabase.app';
+const REMOTE = DB_URL ? DB_URL.replace(/\/$/, '') + '/coupon.json' : '';
+let pendingRemote = null, remoteReady = false;
+const canon = s => JSON.stringify([s.slots, (s.stamps || []).map(x => [x.food, x.emo, x.date, x.r])]);
+function setSync(on, text){ const el = $('sync'); el.textContent = text; el.classList.toggle('on', on); }
+function normalize(r){
+  if(!r || typeof r.slots !== 'number') return null;
+  let st = r.stamps || [];
+  if(!Array.isArray(st)) st = Object.keys(st).sort((a,b) => a - b).map(k => st[k]);
+  return {slots: r.slots, stamps: st.filter(Boolean)};
+}
+function pushRemote(){
+  if(!REMOTE || !remoteReady) return;
+  fetch(REMOTE, {method:'PUT', body: JSON.stringify(state)})
+    .then(r => { if(!r.ok) throw 0; setSync(true, '🟢 같이 보는 중'); })
+    .catch(() => setSync(false, '🟠 저장 실패'));
+}
+function flushRemote(){ if(pendingRemote){ const r = pendingRemote; pendingRemote = null; applyRemote(r); } }
+async function applyRemote(raw){
+  const remote = normalize(raw);
+  if(!remote){ remoteReady = true; pushRemote(); return; } // 비어 있으면 지금 기록으로 채움
+  remoteReady = true;
+  if(canon(remote) === canon(state)) return;
+  if(busy){ pendingRemote = raw; return; }
+  const prev = state; state = remote; saveLocal();
+  const addStamps = remote.stamps.length - prev.stamps.length;
+  const addSlots = remote.slots - prev.slots;
+  if(addStamps > 0 && addStamps <= 30){
+    hideFrom = prev.stamps.length; render();
+    busy = true; $('doStamp').disabled = true; $('oops').disabled = true;
+    try { await stampSequence(prev.stamps.length, addStamps); }
+    finally { busy = false; $('oops').disabled = false; render(); }
+    const s = remote.stamps[remote.stamps.length - 1];
+    react('wronger', '갚았다!', 'jump'); react('checker', '흥. 맛있네 ㅋ.', 'jump');
+    toast(`${s.emo} ${s.food} 도장 ${addStamps}개 쾅!`);
+    flushRemote();
+  } else if(addSlots > 0 && addStamps === 0){
+    newSlot = prev.slots; render(); revealSlot(prev.slots);
+    react('checker', nextTip(), 'jump'); react('wronger', nextExcuse(), 'shake');
+    toast(`또 틀렸네! 남은 빚 ${remote.slots - remote.stamps.length}개`);
+  } else render();
+}
+function connectRemote(){
+  if(!REMOTE || !window.EventSource){ setSync(false, '⚪ 이 기기에만 저장'); return; }
+  setSync(false, '⚪ 연결 중');
+  const es = new EventSource(REMOTE);
+  const refetch = () => fetch(REMOTE).then(r => r.json()).then(applyRemote).catch(() => {});
+  es.addEventListener('put', e => {
+    setSync(true, '🟢 같이 보는 중');
+    try { const m = JSON.parse(e.data); if(m.path === '/') applyRemote(m.data); else refetch(); } catch(_) {}
+  });
+  es.addEventListener('patch', refetch);
+  es.onerror = () => setSync(false, '🟠 다시 연결 중');
+}
+connectRemote();
 </script>
 
 </body>
