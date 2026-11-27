@@ -353,7 +353,10 @@ const INITIAL = () => ({
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e) {}
 if(!state || typeof state.slots !== 'number' || !Array.isArray(state.stamps)) state = INITIAL();
-let selected = 3, count = 2, hideFrom = -1, newSlot = -1, busy = false;
+// 날짜 오름차순 (같은 날짜는 입력한 순서 유지)
+const sortStamps = arr => arr.slice().sort((a,b) => String(a.date).localeCompare(String(b.date)));
+state.stamps = sortStamps(state.stamps);
+let selected = 3, count = 2, hideSet = new Set(), newSlot = -1, busy = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const slotEl = i => document.querySelector(`.slot[data-i="${i}"]`);
@@ -373,14 +376,14 @@ function revealStamp(slot){
   burst(slot, '쿵!');
 }
 
-async function stampSequence(start, n){
+async function stampSequence(indices){
   const reduce = reduceMotion();
-  const first = slotEl(start);
+  const first = slotEl(indices[0]);
   if(first) first.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block:'center'});
   await sleep(reduce ? 0 : 650);
   const stamper = $('stamper');
-  for(let k=0; k<n; k++){
-    const slot = slotEl(start+k); if(!slot) continue;
+  for(const idx of indices){
+    const slot = slotEl(idx); if(!slot) continue;
     if(reduce){ revealStamp(slot); continue; }
     const r = slot.getBoundingClientRect();
     stamper.style.left = (r.left + scrollX + r.width/2 - 36) + 'px';
@@ -430,7 +433,7 @@ function render(){
     el.className = 'slot' + (s ? '' : ' empty') + (i===newSlot ? ' incoming' : '');
     el.dataset.i = i;
     el.innerHTML = `<span class="num">${i+1}</span>`;
-    const hid = hideFrom >= 0 && i >= hideFrom ? ' pending' : '';
+    const hid = hideSet.has(i) ? ' pending' : '';
     if(s){
       el.innerHTML += `
         <div class="stamp${hid}" style="--r:${s.r}deg; transform:rotate(${s.r}deg)">
@@ -440,7 +443,7 @@ function render(){
     }
     g.appendChild(el);
   }
-  hideFrom = -1; newSlot = -1;
+  hideSet = new Set(); newSlot = -1;
   $('total').textContent = state.slots;
   $('used').textContent = state.stamps.length;
   $('left').textContent = state.slots - state.stamps.length;
@@ -594,12 +597,14 @@ $('doStamp').onclick = async () => {
   const f = FOODS[selected];
   const name = f.name === '직접입력' ? ($('custom').value.trim() || '맛있는거') : f.name;
   const n = Math.min(count, left);
-  const start = state.stamps.length;
-  hideFrom = start;
-  for(let i=0;i<n;i++) state.stamps.push({food:name, emo:f.emo, date:$('date').value || today(), r:Math.round(Math.random()*20-10)});
+  const added = [];
+  for(let i=0;i<n;i++) added.push({food:name, emo:f.emo, date:$('date').value || today(), r:Math.round(Math.random()*20-10)});
+  state.stamps = sortStamps(state.stamps.concat(added));
+  const indices = added.map(s => state.stamps.indexOf(s));
+  hideSet = new Set(indices);
   save(); render();
   busy = true; $('doStamp').disabled = true; $('oops').disabled = true;
-  try { await stampSequence(start, n); }
+  try { await stampSequence(indices); }
   finally { busy = false; $('oops').disabled = false; render(); flushRemote(); }
   react('wronger', state.slots === state.stamps.length ? '다 갚았다!!' : pick(['갚았다!','맛있지?','한숨 돌림..']), 'jump');
   react('checker', pick(['흥. 맛있네 ㅋ.','잘 먹었다 ㅋ.','아직 멀었어 ㅋ.']), 'jump');
@@ -637,7 +642,7 @@ function normalize(r){
   if(!r || typeof r.slots !== 'number') return null;
   let st = r.stamps || [];
   if(!Array.isArray(st)) st = Object.keys(st).sort((a,b) => a - b).map(k => st[k]);
-  return {slots: r.slots, stamps: st.filter(Boolean)};
+  return {slots: r.slots, stamps: sortStamps(st.filter(Boolean))};
 }
 function pushRemote(){
   if(!REMOTE || !remoteReady) return;
@@ -656,11 +661,17 @@ async function applyRemote(raw){
   const addStamps = remote.stamps.length - prev.stamps.length;
   const addSlots = remote.slots - prev.slots;
   if(addStamps > 0 && addStamps <= 30){
-    hideFrom = prev.stamps.length; render();
+    // 새로 생긴 도장 위치 찾기
+    const key = x => [x.food, x.emo, x.date, x.r].join('|');
+    const had = {};
+    prev.stamps.forEach(x => { had[key(x)] = (had[key(x)] || 0) + 1; });
+    const indices = [];
+    remote.stamps.forEach((x, i) => { if(had[key(x)] > 0) had[key(x)]--; else indices.push(i); });
+    hideSet = new Set(indices); render();
     busy = true; $('doStamp').disabled = true; $('oops').disabled = true;
-    try { await stampSequence(prev.stamps.length, addStamps); }
+    try { await stampSequence(indices); }
     finally { busy = false; $('oops').disabled = false; render(); }
-    const s = remote.stamps[remote.stamps.length - 1];
+    const s = remote.stamps[indices[0]] || remote.stamps[remote.stamps.length - 1];
     react('wronger', '갚았다!', 'jump'); react('checker', '흥. 맛있네 ㅋ.', 'jump');
     toast(`${s.emo} ${s.food} 도장 ${addStamps}개 쾅!`);
     flushRemote();
