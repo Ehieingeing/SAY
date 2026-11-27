@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0} img{max-width:100%} [hidden]{display:none!important}</style>
+<title>맞춤법 내기 쿠폰판</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#fff4e6; --card:#fffdf8; --line:#f3c98b; --accent:#ff8a3d;
+    --accent-dark:#e0661a; --ink:#5a3a22; --stamp:#e8403a; --muted:#b89b80;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; font-family:'Gaegu','Jua',sans-serif; color:var(--ink);
+    background:
+      radial-gradient(circle at 20px 20px, #ffe2c2 3px, transparent 4px) 0 0/40px 40px,
+      var(--bg);
+    display:flex; justify-content:center; padding-block:32px 60px;
+    padding-left:max(16px, env(safe-area-inset-left, 0px));
+    padding-right:max(16px, env(safe-area-inset-right, 0px));
+  }
+  :root{color-scheme:light}
+  .wrap{width:100%; max-width:720px}
+  header{text-align:center; margin-bottom:18px}
+  header h1{
+    font-family:'Jua',sans-serif; font-size:2.6rem; margin:0; color:var(--accent-dark);
+    text-shadow:3px 3px 0 #ffd9b3;
+  }
+  header p{margin:6px 0 0; font-size:1.25rem; line-height:1.25}
+  .scene{display:grid; grid-template-columns:1fr auto 1fr; align-items:end; gap:8px}
+  .scene-title{padding-bottom:18px}
+  .chara{margin:0; display:flex; flex-direction:column; align-items:center; position:relative}
+  .chara img{width:130px; max-width:100%; height:auto; display:block; transform-origin:50% 100%}
+  .chara figcaption{
+    font-family:'Jua'; font-size:.9rem; margin-top:2px; padding:2px 10px; border-radius:999px;
+    background:#fff; border:2px solid var(--line);
+  }
+  .bubble{
+    position:relative; font-family:'Gaegu'; font-weight:700; font-size:1.1rem; line-height:1.2;
+    background:#fff; border:2.5px solid var(--ink); border-radius:16px; padding:6px 12px; margin-bottom:8px;
+    max-width:210px; text-align:center; word-break:keep-all; white-space:pre-line;
+    min-height:2.6em; display:flex; align-items:center; justify-content:center;
+  }
+  .chara{cursor:pointer}
+  .chara img{-webkit-user-drag:none; user-select:none}
+  .bubble::after{
+    content:''; position:absolute; bottom:-9px; left:50%; width:12px; height:12px; background:#fff;
+    border-right:2.5px solid var(--ink); border-bottom:2.5px solid var(--ink); transform:translateX(-50%) rotate(45deg);
+  }
+  .checker img{animation:sway 3s ease-in-out infinite}
+  @keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+  .chara.jump img{animation:jump .5s ease}
+  @keyframes jump{0%,100%{transform:translateY(0) scale(1)}30%{transform:translateY(-18px) scale(1.05,.95)}60%{transform:translateY(0) scale(1.08,.9)}}
+  .chara.shake img{animation:shake .5s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px) rotate(-4deg)}40%{transform:translateX(8px) rotate(4deg)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  .bubble.pop{animation:pop .35s ease}
+  @media (prefers-reduced-motion: reduce){ .chara img, .chara.jump img, .chara.shake img, .bubble.pop{animation:none} }
+
+  .card{
+    background:var(--card); border:3px dashed var(--line); border-radius:28px;
+    padding:24px; box-shadow:0 10px 0 #f6d3ab, 0 18px 40px rgba(150,90,40,.15);
+    position:relative;
+  }
+  .card-top{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px}
+  .title{font-family:'Jua',sans-serif; font-size:1.7rem; display:flex; align-items:center; gap:8px}
+  .title .heart{display:inline-block; animation:beat 1.4s infinite}
+  @keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+
+  .stats{display:flex; gap:8px; flex-wrap:wrap}
+  .pill{
+    font-family:'Jua',sans-serif; font-size:1rem; padding:6px 14px; border-radius:999px;
+    background:#fff; border:2px solid var(--line);
+  }
+  .pill b{color:var(--stamp); font-size:1.2rem}
+  .pill.left b{color:var(--accent-dark)}
+
+  .grid{display:grid; grid-template-columns:repeat(6,1fr); gap:12px}
+  .slot{
+    aspect-ratio:1/1.12; border-radius:18px; background:#fff;
+    border:2.5px solid #f5dcc0; position:relative; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; overflow:visible;
+    transition:transform .15s;
+  }
+  .slot .num{
+    position:absolute; top:6px; left:9px; font-family:'Jua'; font-size:.9rem; color:#e6c8a8;
+  }
+  .slot.empty::after{
+    content:''; width:62%; aspect-ratio:1; opacity:.16;
+    background:url('assets/wronger.png') center/contain no-repeat;
+  }
+  .slot.incoming{opacity:0}
+  .slot.new{animation:dropIn .6s cubic-bezier(.3,1.4,.5,1)}
+  @keyframes dropIn{
+    0%{transform:translateY(-70px) scale(.5) rotate(-14deg); opacity:0}
+    55%{transform:translateY(6px) scale(1.1,.9) rotate(4deg); opacity:1}
+    78%{transform:translateY(-4px) scale(.96,1.04)}
+    100%{transform:none}
+  }
+  .stamp.pending, .date.pending{visibility:hidden}
+  .boom{
+    position:absolute; left:50%; top:30%; transform:translate(-50%,0); pointer-events:none; z-index:3;
+    font-family:'Jua'; font-size:1.3rem; color:var(--stamp); white-space:nowrap;
+    animation:boom .75s ease-out forwards; text-shadow:2px 2px 0 #fff;
+  }
+  .boom.plus{color:#ff6b6b}
+  @keyframes boom{0%{transform:translate(-50%,10px) scale(.4);opacity:0}25%{transform:translate(-50%,-14px) scale(1.25);opacity:1}100%{transform:translate(-50%,-44px) scale(1);opacity:0}}
+  .ink{
+    position:absolute; left:50%; top:50%; width:80%; aspect-ratio:1; border-radius:50%; pointer-events:none;
+    border:4px solid var(--stamp); transform:translate(-50%,-50%) scale(.6); opacity:.7;
+    animation:ink .55s ease-out forwards;
+  }
+  .ink.plus{border-color:#ffb36b; border-style:dashed}
+  @keyframes ink{to{transform:translate(-50%,-50%) scale(1.7); opacity:0}}
+  .card.bump{animation:bump .28s ease}
+  @keyframes bump{0%,100%{transform:none}30%{transform:translateY(4px) scale(.995)}60%{transform:translateY(-2px)}}
+  .stamper{
+    position:absolute; z-index:8; width:72px; pointer-events:none;
+    display:flex; flex-direction:column; align-items:center;
+    filter:drop-shadow(0 8px 6px rgba(90,58,34,.25));
+  }
+  .stamper .knob{width:34px; height:34px; border-radius:50%; background:#d9924a; box-shadow:inset -5px -5px 0 rgba(0,0,0,.15)}
+  .stamper .neck{width:16px; height:22px; margin-top:-4px; background:#b0702f}
+  .stamper .base{width:72px; height:30px; border-radius:10px 10px 4px 4px; background:var(--stamp); border-bottom:7px solid #8f1f1b}
+  @keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+
+  .stamp{
+    width:84%; aspect-ratio:1; border-radius:50%;
+    border:3px solid var(--stamp); color:var(--stamp);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font-family:'Jua'; line-height:1.05; text-align:center;
+    box-shadow:inset 0 0 0 3px #fff, inset 0 0 0 5px rgba(232,64,58,.55);
+    background:rgba(232,64,58,.05);
+    mix-blend-mode:multiply;
+  }
+  .stamp .emo{font-size:1.5rem}
+  .stamp .food{font-size:.72rem; margin-top:2px; word-break:keep-all; padding:0 4px}
+  .stamp.thump{animation:thump .4s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes thump{0%{transform:scale(1.4) rotate(var(--r));opacity:.15}50%{transform:scale(.94) rotate(var(--r));opacity:1}100%{transform:scale(1) rotate(var(--r))}}
+  .date{
+    position:absolute; bottom:-2px; left:0; right:0; text-align:center;
+    font-size:.82rem; font-weight:700; color:var(--muted);
+  }
+
+  .controls{
+    margin-top:22px; display:grid; grid-template-columns:1fr 1fr; gap:16px;
+  }
+  .panel{
+    background:#fff; border:2.5px solid var(--line); border-radius:22px; padding:16px;
+  }
+  .panel h3{margin:0 0 10px; font-family:'Jua'; font-size:1.2rem}
+  .oops{
+    width:100%; font-family:'Jua'; font-size:1.6rem; padding:18px; border:none; border-radius:18px;
+    background:#ff6b6b; color:#fff; cursor:pointer; box-shadow:0 6px 0 #d04545;
+    transition:transform .08s, box-shadow .08s;
+  }
+  .oops:active{transform:translateY(5px); box-shadow:0 1px 0 #d04545}
+  .oops small{display:block; font-family:'Gaegu'; font-size:1rem; opacity:.9}
+
+  .foods{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px}
+  .food-btn{
+    font-family:'Jua'; font-size:.95rem; padding:6px 10px; border-radius:12px; cursor:pointer;
+    border:2px solid #f5dcc0; background:#fffaf3; color:var(--ink);
+  }
+  .food-btn.on{background:var(--accent); border-color:var(--accent); color:#fff}
+  .custom{width:100%; font-family:'Gaegu'; font-size:1.1rem; padding:6px 10px; border:2px solid #f5dcc0; border-radius:10px; margin-bottom:10px; display:none}
+  .row{display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap}
+  .stepper{display:flex; align-items:center; border:2px solid #f5dcc0; border-radius:12px; overflow:hidden}
+  .stepper button{width:36px; height:36px; border:none; background:#fffaf3; font-size:1.3rem; cursor:pointer; color:var(--ink)}
+  .stepper span{min-width:40px; text-align:center; font-family:'Jua'; font-size:1.3rem}
+  input[type=date]{font-family:'Gaegu'; font-size:1.05rem; padding:5px 8px; border:2px solid #f5dcc0; border-radius:10px; color:var(--ink)}
+  .do-stamp{
+    width:100%; font-family:'Jua'; font-size:1.3rem; padding:12px; border:none; border-radius:14px;
+    background:var(--stamp); color:#fff; cursor:pointer; box-shadow:0 5px 0 #b72d28;
+  }
+  .do-stamp:active{transform:translateY(4px); box-shadow:0 1px 0 #b72d28}
+  .do-stamp:disabled{opacity:.4; cursor:not-allowed}
+
+  .food-btn .cost{display:inline-block; margin-left:4px; font-size:.75rem; padding:1px 6px; border-radius:999px; background:#ffe6cf; color:var(--accent-dark)}
+  .food-btn.on .cost{background:rgba(255,255,255,.3); color:#fff}
+  .food-btn:disabled{opacity:.35; cursor:not-allowed}
+  .menu-toggle{
+    width:100%; margin-bottom:10px; font-family:'Jua'; font-size:1rem; padding:8px; border-radius:12px; cursor:pointer;
+    border:2px dashed var(--accent); background:#fff7ef; color:var(--accent-dark);
+  }
+  .menu-board{
+    margin-top:18px; background:#fffdf8; border:3px solid var(--ink); border-radius:24px; padding:20px 22px;
+    box-shadow:6px 6px 0 #f3c98b;
+  }
+  .menu-board h3{font-family:'Jua'; font-size:1.5rem; margin:0 0 4px; text-align:center}
+  .menu-board .sub{text-align:center; margin:0 0 14px; color:var(--muted); font-size:1.05rem}
+  .menu-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px}
+  .menu-list li{
+    display:grid; grid-template-columns:64px 1fr; gap:12px; align-items:center;
+    padding:10px 12px; border-radius:16px; background:#fff; border:2px solid #f5dcc0;
+  }
+  .menu-list li.can{border-color:var(--accent); background:#fff7ef}
+  .menu-list .price{
+    font-family:'Jua'; text-align:center; color:#fff; background:var(--stamp); border-radius:14px; padding:6px 0; line-height:1.1;
+  }
+  .menu-list .price b{display:block; font-size:1.5rem}
+  .menu-list .price small{font-size:.7rem}
+  .menu-list .what{font-size:1.2rem; line-height:1.3; min-width:0}
+  .menu-list .what strong{font-family:'Jua'; font-weight:400}
+  .menu-list .what em{display:block; font-style:normal; font-size:.95rem; color:var(--muted)}
+  .menu-note{margin:12px 0 0; text-align:center; font-size:1rem; color:var(--muted)}
+
+  .history{margin-top:18px}
+  .history h3{font-family:'Jua'; margin:0 0 8px}
+  .history ul{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px}
+  .history li{background:#fff; border:2px dashed #f5dcc0; border-radius:12px; padding:6px 12px; font-size:1.1rem; display:flex; justify-content:space-between}
+  .footer-actions{text-align:right; margin-top:10px}
+  .link-btn{background:none; border:none; color:var(--muted); font-family:'Gaegu'; font-size:1rem; cursor:pointer; text-decoration:underline}
+
+  .toast{
+    position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(120px);
+    background:var(--ink); color:#fff; font-family:'Jua'; padding:12px 22px; border-radius:999px;
+    transition:transform .3s; z-index:9;
+  }
+  .toast.show{transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:560px){
+    .grid{gap:7px}
+    .controls{grid-template-columns:1fr}
+    .stamp .food{font-size:.55rem}
+    .stamp .emo{font-size:1.1rem}
+    .date{font-size:.65rem}
+    header h1{font-size:1.5rem}
+    header p{font-size:.95rem}
+    .scene{gap:4px}
+    .chara img{width:78px}
+    .bubble{font-size:.8rem; padding:4px 7px; max-width:118px}
+    .chara figcaption{font-size:.75rem}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="scene">
+      <figure class="chara checker" id="checker">
+        <div class="bubble" id="checkerSay">맞춤법 검사 중 ㅋ.</div>
+        <img src="assets/checker.png" alt="맞춤법 검사하는 사람">
+        <figcaption>ㅇㅅㅇ</figcaption>
+      </figure>
+      <div class="scene-title">
+        <h1>맞춤법 내기<br>쿠폰판</h1>
+        <p>틀릴 때마다 한 칸 추가!<br>맛있는 거 먹으면 도장 쾅!</p>
+      </div>
+      <figure class="chara wronger" id="wronger">
+        <div class="bubble" id="wrongerSay">난 뭐..?</div>
+        <img src="assets/wronger.png" alt="맨날 틀리는 사람">
+        <figcaption>ㅈㅇ</figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="card-top">
+      <div class="title"><span class="heart">💖</span> 언제쓰지~~?ㅋㅋ</div>
+      <div class="stats">
+        <span class="pill">틀린 횟수 <b id="total">0</b></span>
+        <span class="pill">도장 <b id="used">0</b></span>
+        <span class="pill left">남은 빚 <b id="left">0</b></span>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <div class="controls">
+    <div class="panel">
+      <h3>😵 맞춤법 틀렸다면?</h3>
+      <button class="oops" id="oops">또 틀렸네!<small>클릭하면 빈칸 +1</small></button>
+      <div class="footer-actions"><button class="link-btn" id="undoSlot">빈칸 하나 취소</button></div>
+    </div>
+
+    <div class="panel">
+      <h3>🍽️ 뭐 먹었어?</h3>
+      <button class="menu-toggle" id="menuToggle">📜 메뉴판 보기</button>
+      <div class="foods" id="foods"></div>
+      <input class="custom" id="custom" placeholder="먹은 음식/선물 입력">
+      <div class="row">
+        <span>개수</span>
+        <div class="stepper"><button id="minus">−</button><span id="cnt">1</span><button id="plus">+</button></div>
+        <input type="date" id="date">
+      </div>
+      <button class="do-stamp" id="doStamp">도장 쾅! 💮</button>
+    </div>
+  </div>
+
+  <section class="menu-board" id="menuBoard" hidden>
+    <h3>📜 맞춤법 보상 메뉴판</h3>
+    <p class="sub">남은 빚 <b id="menuLeft">0</b>개로 고를 수 있는 건 주황색!</p>
+    <ul class="menu-list" id="menuList"></ul>
+    <p class="menu-note">메뉴를 누르면 위 도장 칸에 바로 선택돼요</p>
+  </section>
+
+  <section class="history">
+    <h3>📒 먹은 기록</h3>
+    <ul id="history"></ul>
+    <div class="footer-actions">
+      <button class="link-btn" id="undoStamp">마지막 도장 취소</button> ·
+      <button class="link-btn" id="reset">처음 상태로 초기화</button>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<div class="stamper" id="stamper" hidden><div class="knob"></div><div class="neck"></div><div class="base"></div></div>
+
+<script>
+const KEY = 'spelling-coupon-v1';
+// 메뉴판: cost = 차감되는 맞춤법 개수
+const MENU = [
+  {cost:1,  title:'커피', desc:''},
+  {cost:2,  title:'외식', desc:'마녀김밥 급 · 또는 알리오올리오 수준의 단품 도시락'},
+  {cost:3,  title:'외식', desc:'분지로 급'},
+  {cost:10, title:'외식', desc:'하이디라오 급 · 또는 먹고 싶은 거 아무거나 해주기'},
+  {cost:20, title:'자유소원', desc:'금액 제한 30만원 · 또는 약 3일치의 노동력'},
+];
+const FOODS = [
+  {name:'커피', emo:'☕', cost:1},
+  {name:'마녀김밥급 외식', emo:'🍙', cost:2},
+  {name:'단품 도시락', emo:'🍝', cost:2},
+  {name:'열정떡볶이', emo:'🌶️', cost:2},
+  {name:'분지로급 외식', emo:'🍜', cost:3},
+  {name:'하이디라오급 외식', emo:'🍲', cost:10},
+  {name:'먹고싶은거 해주기', emo:'👩‍🍳', cost:10},
+  {name:'자유소원', emo:'🌟', cost:20},
+  {name:'직접입력', emo:'🍽️', cost:0},
+];
+const INITIAL = () => ({
+  slots: 14,
+  stamps: [
+    {food:'열정떡볶이', emo:'🌶️', date:'2026-11-27', r:-8},
+    {food:'열정떡볶이', emo:'🌶️', date:'2026-11-27', r:6},
+  ],
+});
+
+let state;
+try { state = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e) {}
+if(!state || typeof state.slots !== 'number' || !Array.isArray(state.stamps)) state = INITIAL();
+let selected = 3, count = 2, hideFrom = -1, newSlot = -1, busy = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const slotEl = i => document.querySelector(`.slot[data-i="${i}"]`);
+
+function burst(slot, text, kind){
+  const ink = document.createElement('span'); ink.className = 'ink' + (kind ? ' '+kind : '');
+  const boom = document.createElement('span'); boom.className = 'boom' + (kind ? ' '+kind : ''); boom.textContent = text;
+  slot.append(ink, boom);
+  setTimeout(()=>{ ink.remove(); boom.remove(); }, 800);
+  const card = document.querySelector('.card');
+  card.classList.remove('bump'); void card.offsetWidth; card.classList.add('bump');
+}
+
+function revealStamp(slot){
+  slot.querySelectorAll('.pending').forEach(e => e.classList.remove('pending'));
+  const st = slot.querySelector('.stamp'); if(st) st.classList.add('thump');
+  burst(slot, '쿵!');
+}
+
+async function stampSequence(start, n){
+  const reduce = reduceMotion();
+  const first = slotEl(start);
+  if(first) first.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block:'center'});
+  await sleep(reduce ? 0 : 650);
+  const stamper = $('stamper');
+  for(let k=0; k<n; k++){
+    const slot = slotEl(start+k); if(!slot) continue;
+    if(reduce){ revealStamp(slot); continue; }
+    const r = slot.getBoundingClientRect();
+    stamper.style.left = (r.left + scrollX + r.width/2 - 36) + 'px';
+    stamper.style.top  = (r.top + scrollY + r.height/2 - 90) + 'px';
+    stamper.hidden = false;
+    const anim = stamper.animate([
+      {transform:'translateY(-110px) rotate(-10deg)', opacity:0},
+      {transform:'translateY(-60px) rotate(-4deg)', opacity:1, offset:.45},
+      {transform:'translateY(0) scale(1.04,.9)', opacity:1, offset:.6},
+      {transform:'translateY(-18px)', opacity:1, offset:.78},
+      {transform:'translateY(-110px)', opacity:0}
+    ], {duration:640, easing:'ease-in'});
+    await sleep(384);
+    revealStamp(slot);
+    await anim.finished.catch(()=>{});
+    stamper.hidden = true;
+    await sleep(60);
+  }
+}
+
+async function revealSlot(idx){
+  const reduce = reduceMotion();
+  const s0 = slotEl(idx);
+  if(s0) s0.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block:'center'});
+  await sleep(reduce ? 0 : 420);
+  const slot = slotEl(idx); if(!slot) return;
+  slot.classList.remove('incoming'); slot.classList.add('new');
+  if(!reduce) setTimeout(()=>burst(slot, '+1', 'plus'), 300);
+}
+
+const $ = id => document.getElementById(id);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} };
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const fmt = s => { const [,m,d] = s.split('-'); return `${+m}/${+d}`; };
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+function render(){
+  const g = $('grid'); g.innerHTML = '';
+  for(let i=0;i<state.slots;i++){
+    const s = state.stamps[i];
+    const el = document.createElement('div');
+    el.className = 'slot' + (s ? '' : ' empty') + (i===newSlot ? ' incoming' : '');
+    el.dataset.i = i;
+    el.innerHTML = `<span class="num">${i+1}</span>`;
+    const hid = hideFrom >= 0 && i >= hideFrom ? ' pending' : '';
+    if(s){
+      el.innerHTML += `
+        <div class="stamp${hid}" style="--r:${s.r}deg; transform:rotate(${s.r}deg)">
+          <span class="emo">${s.emo}</span><span class="food">${s.food}</span>
+        </div>
+        <span class="date${hid}">${fmt(s.date)}</span>`;
+    }
+    g.appendChild(el);
+  }
+  hideFrom = -1; newSlot = -1;
+  $('total').textContent = state.slots;
+  $('used').textContent = state.stamps.length;
+  $('left').textContent = state.slots - state.stamps.length;
+  $('doStamp').disabled = state.slots - state.stamps.length <= 0;
+
+  // history grouped by date+food
+  const groups = {};
+  state.stamps.forEach(s => { const k = s.date+'|'+s.food; (groups[k] ||= {...s, n:0}).n++; });
+  const h = $('history');
+  const list = Object.values(groups).sort((a,b)=>b.date.localeCompare(a.date));
+  h.innerHTML = list.length ? list.map(x=>`<li><span>${x.emo} ${x.food} ×${x.n}</span><span>${x.date}</span></li>`).join('')
+    : '<li><span>아직 먹은 기록이 없어요 🥺</span></li>';
+  count = Math.min(count, Math.max(1, state.slots - state.stamps.length));
+  $('cnt').textContent = count;
+  renderFoods(); renderMenu();
+}
+
+function renderFoods(){
+  const left = state.slots - state.stamps.length;
+  $('foods').innerHTML = FOODS.map((f,i)=>`<button class="food-btn${i===selected?' on':''}" data-i="${i}"${f.cost>left?' disabled':''}>${f.emo} ${f.name}${f.cost?`<span class="cost">${f.cost}</span>`:''}</button>`).join('');
+  $('custom').style.display = FOODS[selected].name === '직접입력' ? 'block' : 'none';
+}
+
+function renderMenu(){
+  const left = state.slots - state.stamps.length;
+  $('menuLeft').textContent = left;
+  $('menuList').innerHTML = MENU.map(m=>`
+    <li class="${m.cost<=left?'can':''}">
+      <div class="price"><b>${m.cost}</b><small>맞춤법</small></div>
+      <div class="what"><strong>${m.title}</strong>${m.desc?`<em>${m.desc}</em>`:''}</div>
+    </li>`).join('');
+}
+
+function pickFood(i){
+  selected = i;
+  const left = state.slots - state.stamps.length;
+  if(FOODS[i].cost) count = Math.max(1, Math.min(FOODS[i].cost, left));
+  $('cnt').textContent = count;
+  renderFoods();
+}
+
+$('foods').onclick = e => {
+  const b = e.target.closest('.food-btn'); if(!b || b.disabled) return;
+  pickFood(+b.dataset.i);
+};
+$('menuToggle').onclick = () => {
+  const mb = $('menuBoard'); mb.hidden = !mb.hidden;
+  $('menuToggle').textContent = mb.hidden ? '📜 메뉴판 보기' : '📜 메뉴판 닫기';
+  if(!mb.hidden) mb.scrollIntoView({behavior:'smooth', block:'start'});
+};
+$('menuList').onclick = e => {
+  const li = e.target.closest('li'); if(!li) return;
+  const m = MENU[[...li.parentNode.children].indexOf(li)];
+  const i = FOODS.findIndex(f => f.cost === m.cost);
+  if(i < 0 || m.cost > state.slots - state.stamps.length) return toast('남은 빚이 모자라요!');
+  pickFood(i);
+  $('doStamp').scrollIntoView({behavior:'smooth', block:'center'});
+  toast(`${FOODS[i].emo} ${FOODS[i].name} 선택! 도장 ${FOODS[i].cost}개`);
+};
+$('minus').onclick = () => { count = Math.max(1, count-1); $('cnt').textContent = count; };
+$('plus').onclick = () => { count = Math.min(state.slots - state.stamps.length, count+1) || 1; $('cnt').textContent = count; };
+
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+// 검사관: 자주 틀리는 맞춤법
+const TIPS = [
+  '되/돼 헷갈리면\n하/해 넣어봐 ㅋ.',
+  '돼요 ⭕ 되요 ❌\n(되어요의 줄임) ㅋ.',
+  '봬요 ⭕ 뵈요 ❌ ㅋ.',
+  '안 해 ⭕ 않 해 ❌\n하지 않아 ⭕ ㅋ.',
+  '웬일 ⭕ 왠일 ❌\n왠지 ⭕ 웬지 ❌ ㅋ.',
+  '어떡해 ⭕ 어떻해 ❌ ㅋ.',
+  '며칠 ⭕ 몇일 ❌ ㅋ.',
+  '금세 ⭕ 금새 ❌ ㅋ.',
+  '역할 ⭕ 역활 ❌ ㅋ.',
+  '설거지 ⭕ 설겆이 ❌ ㅋ.',
+  '희한하다 ⭕ 희안하다 ❌ ㅋ.',
+  '오랜만 ⭕ 오랫만 ❌ ㅋ.',
+  '굳이 ⭕ 구지 ❌ ㅋ.',
+  '할게 ⭕ 할께 ❌ ㅋ.',
+  '일부러 ⭕ 일부로 ❌ ㅋ.',
+  '어이없다 ⭕ 어의없다 ❌ ㅋ.',
+  '바라 ⭕ 바래 ❌\n(바라다) ㅋ.',
+  '들러 ⭕ 들려 ❌\n(가게에 들르다) ㅋ.',
+  '베개 ⭕ 배개 ❌ ㅋ.',
+  '낫다(좋다) 낳다(아기)\n낮다(높이) ㅋ.',
+  '결제(돈) 결재(도장) ㅋ.',
+  '맞히다(정답)\n맞추다(비교·조립) ㅋ.',
+  '-든지(선택) -던지(과거) ㅋ.',
+  '로서(자격) 로써(수단) ㅋ.',
+  '내로라하다 ⭕ 내노라 ❌ ㅋ.',
+  '왠만하면 ❌\n웬만하면 ⭕ ㅋ.',
+];
+// 상습범: 변명
+const EXCUSES = [
+  '제가요?',
+  '또 틀렸다고?\n제가??',
+  '오타예요 오타!',
+  '자동완성이\n그런 건데요..',
+  '일부러 그런 건데요?',
+  '그거 신조어예요',
+  '손가락이 미끄러졌어요',
+  '사투리예요 사투리',
+  '국립국어원이\n틀린 거 아니에요?',
+  '뜻만 통하면\n되잖아요..',
+  '저 아니고 키보드가요',
+  '틀린 게 아니라\n다른 거예요',
+  '한 번만 봐주세요..ㅠ',
+  '방금 건 연습이었어요',
+  '난 뭐..?',
+];
+function shuffler(arr){
+  let bag = [];
+  return () => { if(!bag.length) bag = arr.slice().sort(()=>Math.random()-.5); return bag.pop(); };
+}
+const nextTip = shuffler(TIPS), nextExcuse = shuffler(EXCUSES);
+function chatter(move){
+  react('checker', nextTip(), move ? 'jump' : null);
+  setTimeout(()=>react('wronger', nextExcuse(), move ? 'shake' : null), 900);
+}
+function react(who, line, move){
+  const fig = $(who), b = $(who+'Say');
+  b.textContent = line; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  if(!move) return;
+  fig.classList.remove('jump','shake'); void fig.offsetWidth; fig.classList.add(move);
+  clearTimeout(fig._t); fig._t = setTimeout(()=>fig.classList.remove(move), 600);
+}
+
+// 7초마다 대사 바꾸기 (버튼 누르면 타이머 리셋)
+let idle;
+function restartIdle(){ clearInterval(idle); idle = setInterval(()=>chatter(false), 7000); }
+$('checker').onclick = () => { react('checker', nextTip(), 'jump'); restartIdle(); };
+$('wronger').onclick = () => { react('wronger', nextExcuse(), 'shake'); restartIdle(); };
+
+$('oops').onclick = () => {
+  const idx = state.slots;
+  newSlot = idx; state.slots++; save(); render();
+  revealSlot(idx);
+  chatter(true); restartIdle();
+  toast(`또 틀렸네! 남은 빚 ${state.slots - state.stamps.length}개`);
+};
+$('undoSlot').onclick = () => {
+  if(state.slots <= state.stamps.length) return toast('빈칸이 없어요!');
+  state.slots--; save(); render();
+};
+
+$('doStamp').onclick = async () => {
+  if(busy) return;
+  const left = state.slots - state.stamps.length;
+  if(left <= 0) return toast('빚을 다 갚았어요! 🎉');
+  const f = FOODS[selected];
+  const name = f.name === '직접입력' ? ($('custom').value.trim() || '맛있는거') : f.name;
+  const n = Math.min(count, left);
+  const start = state.stamps.length;
+  hideFrom = start;
+  for(let i=0;i<n;i++) state.stamps.push({food:name, emo:f.emo, date:$('date').value || today(), r:Math.round(Math.random()*20-10)});
+  save(); render();
+  busy = true; $('doStamp').disabled = true; $('oops').disabled = true;
+  try { await stampSequence(start, n); }
+  finally { busy = false; $('oops').disabled = false; render(); }
+  react('wronger', state.slots === state.stamps.length ? '다 갚았다!!' : pick(['갚았다!','맛있지?','한숨 돌림..']), 'jump');
+  react('checker', pick(['흥. 맛있네 ㅋ.','잘 먹었다 ㅋ.','아직 멀었어 ㅋ.']), 'jump');
+  restartIdle();
+  toast(`${f.emo} ${name} 도장 ${n}개 쾅!`);
+};
+$('undoStamp').onclick = () => {
+  if(!state.stamps.length) return;
+  state.stamps.pop(); save(); render();
+};
+let resetArmed = false;
+$('reset').onclick = () => {
+  if(!resetArmed){
+    resetArmed = true; $('reset').textContent = '정말 초기화? 한 번 더 누르기';
+    setTimeout(()=>{ resetArmed = false; $('reset').textContent = '처음 상태로 초기화'; }, 3000);
+    return;
+  }
+  resetArmed = false; $('reset').textContent = '처음 상태로 초기화';
+  state = INITIAL(); save(); render(); toast('처음 상태로 돌아왔어요');
+};
+
+$('date').value = today();
+render();
+$('checkerSay').textContent = nextTip();
+$('wrongerSay').textContent = nextExcuse();
+restartIdle();
+</script>
+
+</body>
+</html>
